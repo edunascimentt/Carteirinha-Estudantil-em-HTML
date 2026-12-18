@@ -225,11 +225,50 @@ function ajustarEscala() {
 }
 
 // ---------- Gerador: formulário ----------
+// Formata enquanto digita: só dígitos → 000.000.000-00 / dd/mm/aaaa
+const MASCARAS = {
+  cpf(v) {
+    const d = v.replace(/\D/g, "").slice(0, 11);
+    return d.replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+            .replace(/\.(\d{3})(\d{1,2})$/, ".$1-$2");
+  },
+  nascimento(v) {
+    const d = v.replace(/\D/g, "").slice(0, 8);
+    return d.replace(/^(\d{2})(\d)/, "$1/$2").replace(/^(\d{2})\/(\d{2})(\d)/, "$1/$2/$3");
+  },
+};
+
+// Foto do celular pode ter 12 Mpx: reduz para no máx. 1200 px de largura (JPEG 92%).
+// Ainda é mais que a resolução usada no PNG máximo e cabe no armazenamento do navegador.
+function reduzirFoto(arquivo) {
+  return new Promise((ok, erro) => {
+    const url = URL.createObjectURL(arquivo);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1200 / img.naturalWidth);
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const ctx = c.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL("image/jpeg", 0.92));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); erro(); };
+    img.src = url;
+  });
+}
+
 function ligarFormulario() {
   document.querySelectorAll("[data-editar]").forEach(input => {
     const campo = input.dataset.editar;
     input.value = CARTEIRINHA[campo] ?? "";
     input.addEventListener("input", () => {
+      // máscaras: no celular o teclado numérico não tem "." "-" "/", então formata sozinho
+      if (MASCARAS[campo]) {
+        const v = MASCARAS[campo](input.value);
+        if (v !== input.value) input.value = v;
+      }
       CARTEIRINHA[campo] = input.value;
       preencherCampos();
       salvarNoNavegador();
@@ -242,9 +281,10 @@ function ligarFormulario() {
   fotoInput.addEventListener("change", () => {
     const arquivo = fotoInput.files[0];
     if (!arquivo) return;
-    const leitor = new FileReader();
-    leitor.onload = () => { CARTEIRINHA.foto = leitor.result; mostrarFoto(); salvarNoNavegador(); status("Foto trocada."); };
-    leitor.readAsDataURL(arquivo);
+    status("Carregando a foto…");
+    reduzirFoto(arquivo).then(dataUrl => {
+      CARTEIRINHA.foto = dataUrl; mostrarFoto(); salvarNoNavegador(); status("Foto trocada.");
+    }).catch(() => status("Não consegui abrir essa imagem. Tente outra (JPG ou PNG).", true));
   });
 
   document.getElementById("limpar").addEventListener("click", () => {
@@ -274,19 +314,73 @@ const ISO = { w: 85.60, h: 53.98, r: 3.18, dpi: 600 };   // cartão de crédito 
 function escalaMaxima() {
   const foto = document.querySelector("#foto img");
   const nativa = foto && foto.naturalWidth ? foto.naturalWidth / FOTO_CSS_W : 4;
-  const limite = Math.sqrt(16e6 / (CARD_W * CARD_H));
+  const limite = Math.sqrt(14e6 / (CARD_W * CARD_H));   // folga abaixo do limite de canvas do iPhone
   return Math.min(Math.max(2, nativa), limite);
 }
 
+// Posição de um elemento dentro do #card, em px de layout (ignora o scale da tela)
+function posNoCard(el) {
+  const card = document.getElementById("card");
+  let x = 0, y = 0;
+  for (let n = el; n && n !== card; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+  return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+}
+
+function esperarImagem(img) {
+  if (img.complete && img.naturalWidth) return img.decode ? img.decode().catch(() => {}) : Promise.resolve();
+  return new Promise(r => { img.onload = r; img.onerror = r; });
+}
+
+// O Safari (iPhone) costuma perder <img> grandes e <canvas> dentro do html-to-image.
+// Por isso a foto e o QR ficam fora da captura e são desenhados direto no canvas depois.
 async function renderizar(escala, arredondado) {
   await document.fonts.ready;
   const card = document.getElementById("card");
-  return htmlToImage.toCanvas(card, {
-    pixelRatio: escala,
+  const fotoImg = document.querySelector("#foto img");
+  const qr = document.getElementById("qr");
+  if (fotoImg) await esperarImagem(fotoImg);
+  await Promise.all([...card.querySelectorAll("img")].map(esperarImagem));
+
+  const opcoes = {
     fontEmbedCSS: window.FONTE_CSS || undefined,   // fonte embutida (sem depender de internet)
     width: CARD_W, height: CARD_H,
-    style: { boxShadow: "none", borderRadius: arredondado ? "26px" : "0", margin: "0" },
-  });
+    style: { boxShadow: "none", borderRadius: arredondado ? "26px" : "0", margin: "0", transform: "none" },
+  };
+  // esconde (sem tirar do layout) a foto e o QR durante a captura
+  const escondidos = [qr, fotoImg].filter(Boolean);
+  escondidos.forEach(el => el.style.visibility = "hidden");
+  let canvas;
+  try {
+    // 1ª passada pequena "aquece" fontes e SVGs no Safari; a 2ª é a de verdade
+    await htmlToImage.toCanvas(card, { ...opcoes, pixelRatio: 1 });
+    canvas = await htmlToImage.toCanvas(card, { ...opcoes, pixelRatio: escala });
+  } finally {
+    escondidos.forEach(el => el.style.visibility = "");
+  }
+  const ctx = canvas.getContext("2d");
+  const s = canvas.width / CARD_W;
+
+  // foto (object-fit: cover, cantos 6px)
+  if (fotoImg && fotoImg.naturalWidth) {
+    const p = posNoCard(document.getElementById("foto"));
+    const k = Math.max(p.w / fotoImg.naturalWidth, p.h / fotoImg.naturalHeight);
+    const sw = p.w / k, sh = p.h / k;
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(p.x * s, p.y * s, p.w * s, p.h * s, 6 * s); ctx.clip();
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(fotoImg, (fotoImg.naturalWidth - sw) / 2, (fotoImg.naturalHeight - sh) / 2, sw, sh,
+                  p.x * s, p.y * s, p.w * s, p.h * s);
+    ctx.restore();
+  }
+  // QR (pixels nítidos)
+  if (qr) {
+    const p = posNoCard(qr);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(qr, p.x * s, p.y * s, p.w * s, p.h * s);
+    ctx.restore();
+  }
+  return canvas;
 }
 
 // Insere o chunk pHYs (DPI) no PNG para ele abrir no tamanho físico certo
@@ -359,6 +453,11 @@ async function exportar(botao, tipo) {
   } finally {
     botoes.forEach(b => b.disabled = false);
   }
+}
+
+// Safari < 16 não tem roundRect: cai para retângulo simples
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
 }
 
 // ---------- Início ----------
