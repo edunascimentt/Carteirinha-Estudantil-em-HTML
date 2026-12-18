@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carteirinha DNE</title>
+<link href="assets/fonts/nunito-sans.css" rel="stylesheet" />
+<style>
+  body { margin: 0; background: #f4f5f9; font-family: 'Nunito Sans', Helvetica, Arial, sans-serif; color: #14171f; }
+
+  /* ---------- página ---------- */
+  .pagina { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 48px 16px; box-sizing: border-box; }
+  /* o cartão tem 860px fixos; em telas menores ele é reduzido com scale (só na tela, o PNG sai sempre no tamanho cheio) */
+  .palco { width: 860px; height: 537px; transform-origin: top left; }
+
+  /* ---------- gerador ---------- */
+  .gerador { width: 100%; max-width: 860px; background: #fff; border-radius: 20px; box-shadow: 0 10px 30px rgba(30,36,90,.08); padding: 24px; box-sizing: border-box; }
+  .gerador__titulo { margin: 0 0 16px; font-size: 18px; font-weight: 800; }
+  .gerador__campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .gerador__campo { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; color: #4b5160; }
+  .gerador__campo input { font: inherit; font-size: 16px; font-weight: 600; color: #14171f; padding: 12px 14px; min-height: 44px; box-sizing: border-box; border: 1.5px solid #dfe3ee; border-radius: 12px; background: #f8f9fc; outline: none; transition: border-color .15s, background .15s; }
+  .gerador__campo input:focus { border-color: #214da6; background: #fff; }
+  .gerador__acoes { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+  .botao { flex: 1 1 170px; min-height: 48px; padding: 12px 18px; border: 0; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; transition: transform .1s, background .15s, opacity .15s; }
+  .botao:active { transform: scale(.98); }
+  .botao:disabled { opacity: .55; cursor: progress; }
+  .botao--primario { background: #214da6; color: #fff; }
+  .botao--primario:hover { background: #1a3f8a; }
+  .botao--secundario { background: #eef1f8; color: #214da6; }
+  .botao--secundario:hover { background: #e2e7f3; }
+  .gerador__status { margin: 14px 0 0; min-height: 20px; font-size: 14px; color: #4b5160; }
+  .gerador__status--erro { color: #b3261e; }
+  .foto-input { display: none; }
+  .gerador__nota { margin: 14px 0 0; font-size: 13px; color: #6b7182; }
+  @media (max-width: 600px) { .botao { flex-basis: 100%; } .gerador { padding: 18px; } }
+</style>
+</head>
+<body>
+
+<div class="pagina">
+ <div class="palco" id="palco">
+  <div id="card" style="position:relative;width:860px;height:537px;border-radius:26px;overflow:hidden;background:#e4e9f5;box-shadow:0 18px 48px rgba(30,36,90,.16);font-family:'Nunito Sans',Helvetica,Arial,sans-serif">
+
+    <svg viewBox="0 0 860 537" width="860" height="537" style="position:absolute;left:0;top:0;display:block">
+      <defs>
+        <linearGradient id="dneMag" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0" stop-color="#b03d8d" />
+          <stop offset="1" stop-color="#66478f" />
+        </linearGradient>
+      </defs>
+      <path d="M 495,560 C 555,538 600,514 645,497 C 700,476 760,459 800,457 C 828,456 845,463 864,476" fill="none" stroke="#47539f" stroke-width="40" stroke-linecap="round" />
+      <ellipse cx="193" cy="546.5" rx="174" ry="148" fill="url(#dneMag)" />
+      <circle cx="187" cy="565" r="101.5" fill="#e4e9f5" />
+    </svg>
+
+    <img src="assets/vetores/dne.svg" alt="Documento Nacional do Estudante" style="position:absolute;left:59px;top:57.6px;height:72px" />
+
+    <img src="assets/vetores/logos-entidades-cor.svg" alt="UNE · UBES · ANPG" style="position:absolute;left:590.2px;top:75.2px;height:50px" />
+
+    <div data-campo="nome" style="position:absolute;left:60px;top:159px;font-size:30px;font-weight:800;line-height:28px;color:#14171f;letter-spacing:-.01em"></div>
+
+    <div id="foto" style="position:absolute;left:60px;top:215px;width:196px;height:277px;border-radius:6px;overflow:hidden;background:repeating-linear-gradient(135deg,#c7ccd6 0 8px,#bfc5d0 8px 16px);display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;box-sizing:border-box">
+      <span style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#4b5160;background:rgba(255,255,255,.75);padding:3px 7px;border-radius:3px">foto 3x4</span>
+    </div>
+
+    <div style="position:absolute;left:272px;top:218px;width:340px;display:flex;flex-direction:column;gap:0;font-size:21px;line-height:28px">
+      <div style="color:#14171f"><span style="font-weight:800">CPF/CIN:</span> <span data-campo="cpf"></span></div>
+      <div style="color:#14171f"><span style="font-weight:800">Data nasc.:</span> <span data-campo="nascimento"></span></div>
+      <div style="height:32px"></div>
+      <div style="color:#14171f" data-campo="curso"></div>
+      <div style="font-weight:800;color:#14171f" data-campo="instituicao"></div>
+    </div>
+
+    <div style="position:absolute;left:648px;top:155px;width:162px;bottom:0;background:#fff;display:flex;flex-direction:column;align-items:center;padding-top:20px;box-sizing:border-box">
+      <canvas id="qr" width="810" height="810" style="width:135px;height:135px;image-rendering:pixelated"></canvas>
+      <div style="margin-top:14px;text-align:center;font-size:17px;color:#14171f;line-height:1.35">Cod. uso / CIE<br /><span data-campo="codigo"></span></div>
+      <img src="assets/vetores/ano-2026.svg" alt="2026" style="margin-top:auto;margin-bottom:54px;width:122px;display:block" />
+    </div>
+
+  </div>
+ </div>
+
+  <!-- Gerador: edita os dados e baixa os PNGs (não entra na imagem) -->
+  <section class="gerador" id="gerador">
+    <h2 class="gerador__titulo">Gerador da carteirinha</h2>
+    <div class="gerador__campos">
+      <label class="gerador__campo">Nome<input data-editar="nome" autocomplete="off" /></label>
+      <label class="gerador__campo">CPF/CIN<input data-editar="cpf" inputmode="numeric" autocomplete="off" /></label>
+      <label class="gerador__campo">Data de nascimento<input data-editar="nascimento" inputmode="numeric" autocomplete="off" /></label>
+      <label class="gerador__campo">Curso<input data-editar="curso" autocomplete="off" /></label>
+      <label class="gerador__campo">Instituição<input data-editar="instituicao" autocomplete="off" /></label>
+      <label class="gerador__campo">Código CIE<input data-editar="codigo" autocomplete="off" /></label>
+    </div>
+    <div class="gerador__acoes">
+      <button class="botao botao--primario" id="baixar-max" type="button">PNG qualidade máxima</button>
+      <button class="botao botao--primario" id="baixar-cartao" type="button">PNG cartão de crédito</button>
+      <button class="botao botao--secundario" id="trocar-foto" type="button">Trocar foto</button>
+      <button class="botao botao--secundario" id="limpar" type="button">Limpar dados</button>
+      <input class="foto-input" id="foto-input" type="file" accept="image/*" />
+    </div>
+    <p class="gerador__nota">Tudo fica só no seu navegador: os dados e a foto não são enviados para lugar nenhum.</p>
+    <p class="gerador__status" id="status"></p>
+  </section>
+</div>
+
+<script src="assets/embutidos.js"></script>
+<!-- só existem na sua máquina (pasta privado/, fora do Git) -->
+<script src="privado/dados.js"></script>
+<script src="privado/embutidos.js"></script>
+<script src="assets/vendor/html-to-image.js"></script>
+
+<script>
+/* =====================================================================
+   ✏️ EDITE AQUI — informações principais da carteirinha
+   Altere os valores abaixo, salve o arquivo e recarregue a página (F5).
+   ===================================================================== */
+const CARTEIRINHA = {
+  nome: "Vitória Batista de Castro",
+  cpf: "999.999.999-99",
+  nascimento: "01/11/2003",
+  curso: "Tecnologia da informação",
+  instituicao: "Universidade do Estado de São Paulo",
+  codigo: "78G-AM4F6",   // muda o desenho do QR code
+  // o ano é a arte vetorial assets/vetores/ano-2026.svg (tools/vetorizar_ano.py)
+  foto: ""               // caminho da foto 3x4 (ex.: "assets/foto.jpg"); vazio = placeholder
+};
+// Dados reais ficam em privado/dados.js (fora do Git); no GitHub Pages esse arquivo não existe.
+
+/* =====================================================================
+   Não precisa mexer daqui pra baixo 👇
+   ===================================================================== */
+
+const EMBUTIDOS = { ...(window.EMBUTIDOS || {}), ...(window.EMBUTIDOS_LOCAIS || {}) };   // imagens em data URI
+const EXEMPLO = { ...CARTEIRINHA };
+const CHAVE_SALVOS = "carteirinha-dne:dados";
+
+// Prioridade: o que a pessoa digitou neste navegador > privado/dados.js > exemplo
+if (window.DADOS_LOCAIS) Object.assign(CARTEIRINHA, window.DADOS_LOCAIS);
+try { Object.assign(CARTEIRINHA, JSON.parse(localStorage.getItem(CHAVE_SALVOS) || "{}")); } catch (e) {}
+
+// Guarda no próprio navegador (nada é enviado para servidor)
+function salvarNoNavegador() {
+  try { localStorage.setItem(CHAVE_SALVOS, JSON.stringify(CARTEIRINHA)); }
+  catch (e) {   // foto grande demais para o localStorage: guarda só os textos
+    const { foto, ...textos } = CARTEIRINHA;
+    try { localStorage.setItem(CHAVE_SALVOS, JSON.stringify(textos)); } catch (e2) {}
+  }
+}
+const embutido = src => EMBUTIDOS[src] || src;
+
+// ---------- Preenchimento ----------
+
+// Escreve os textos nos elementos [data-campo]
+function preencherCampos() {
+  document.querySelectorAll("[data-campo]").forEach(el => {
+    const valor = CARTEIRINHA[el.dataset.campo];
+    if (valor !== undefined && valor !== null) el.textContent = String(valor);
+  });
+}
+
+// Foto: se houver caminho/data URI configurado, troca o placeholder pela imagem
+const PLACEHOLDER_FOTO = document.getElementById("foto").innerHTML;
+function mostrarFoto() {
+  const fotoEl = document.getElementById("foto");
+  if (!CARTEIRINHA.foto) {
+    fotoEl.innerHTML = PLACEHOLDER_FOTO;
+    fotoEl.style.paddingBottom = "12px"; fotoEl.style.alignItems = "flex-end"; fotoEl.style.justifyContent = "center";
+    return;
+  }
+  fotoEl.innerHTML = "";
+  fotoEl.style.paddingBottom = "0";
+  fotoEl.style.alignItems = "stretch";
+  fotoEl.style.justifyContent = "stretch";
+  const img = document.createElement("img");
+  img.src = embutido(CARTEIRINHA.foto);
+  img.alt = "Foto 3x4";
+  img.style.cssText = "width:100%;height:100%;object-fit:cover;display:block";
+  fotoEl.appendChild(img);
+}
+
+// Logos: usa a versão embutida (necessária para exportar a partir do file://)
+function usarImagensEmbutidas() {
+  document.querySelectorAll("#card img").forEach(img => {
+    const src = img.getAttribute("src");
+    if (EMBUTIDOS[src]) img.src = EMBUTIDOS[src];
+  });
+}
+
+// Desenha o QR code (27x27) usando uma hash do código da carteirinha como semente
+function desenharQR() {
+  const c = document.getElementById("qr");
+  if (!c) return;
+  const N = 27, px = c.width / N, ctx = c.getContext("2d");
+  const seedStr = String(CARTEIRINHA.codigo ?? "78G-AM4F6");
+  let s = 2166136261;
+  for (const ch of seedStr) { s ^= ch.charCodeAt(0); s = Math.imul(s, 16777619) >>> 0; }
+  const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = "#000";
+  const on = (x, y) => ctx.fillRect(x * px, y * px, px, px);
+  const finder = (ox, oy) => {
+    for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) {
+      const edge = x === 0 || y === 0 || x === 6 || y === 6;
+      const core = x >= 2 && x <= 4 && y >= 2 && y <= 4;
+      if (edge || core) on(ox + x, oy + y);
+    }
+  };
+  const inFinder = (x, y) =>
+    (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (inFinder(x, y)) continue;
+    if (rnd() > 0.5) on(x, y);
+  }
+  finder(0, 0); finder(N - 7, 0); finder(0, N - 7);
+  for (let i = 8; i < N - 8; i++) { if (i % 2 === 0) { on(i, 6); on(6, i); } }
+}
+
+// ---------- Tela: encaixa o cartão de 860px em telas pequenas ----------
+function ajustarEscala() {
+  const palco = document.getElementById("palco");
+  const k = Math.min(1, (document.documentElement.clientWidth - 32) / 860);
+  palco.style.transform = k < 1 ? `scale(${k})` : "";
+  palco.style.width = 860 * k + "px";
+  palco.style.height = 537 * k + "px";
+}
+
+// ---------- Gerador: formulário ----------
+function ligarFormulario() {
+  document.querySelectorAll("[data-editar]").forEach(input => {
+    const campo = input.dataset.editar;
+    input.value = CARTEIRINHA[campo] ?? "";
+    input.addEventListener("input", () => {
+      CARTEIRINHA[campo] = input.value;
+      preencherCampos();
+      salvarNoNavegador();
+      if (campo === "codigo") desenharQR();
+    });
+  });
+
+  const fotoInput = document.getElementById("foto-input");
+  document.getElementById("trocar-foto").addEventListener("click", () => fotoInput.click());
+  fotoInput.addEventListener("change", () => {
+    const arquivo = fotoInput.files[0];
+    if (!arquivo) return;
+    const leitor = new FileReader();
+    leitor.onload = () => { CARTEIRINHA.foto = leitor.result; mostrarFoto(); salvarNoNavegador(); status("Foto trocada."); };
+    leitor.readAsDataURL(arquivo);
+  });
+
+  document.getElementById("limpar").addEventListener("click", () => {
+    localStorage.removeItem(CHAVE_SALVOS);
+    Object.assign(CARTEIRINHA, EXEMPLO, window.DADOS_LOCAIS || {});
+    document.querySelectorAll("[data-editar]").forEach(i => { i.value = CARTEIRINHA[i.dataset.editar] ?? ""; });
+    fotoInput.value = "";
+    preencherCampos(); mostrarFoto(); desenharQR();
+    status("Dados apagados deste navegador.");
+  });
+
+  document.getElementById("baixar-max").addEventListener("click", e => exportar(e.currentTarget, "max"));
+  document.getElementById("baixar-cartao").addEventListener("click", e => exportar(e.currentTarget, "cartao"));
+}
+
+function status(msg, erro = false) {
+  const el = document.getElementById("status");
+  el.textContent = msg;
+  el.classList.toggle("gerador__status--erro", erro);
+}
+
+// ---------- Exportação PNG ----------
+const CARD_W = 860, CARD_H = 537, FOTO_CSS_W = 196;
+const ISO = { w: 85.60, h: 53.98, r: 3.18, dpi: 600 };   // cartão de crédito (ISO/IEC 7810 ID-1)
+
+// Escala em que a foto aparece na resolução nativa (sem upscale); limite de ~16 Mpx (Safari)
+function escalaMaxima() {
+  const foto = document.querySelector("#foto img");
+  const nativa = foto && foto.naturalWidth ? foto.naturalWidth / FOTO_CSS_W : 4;
+  const limite = Math.sqrt(16e6 / (CARD_W * CARD_H));
+  return Math.min(Math.max(2, nativa), limite);
+}
+
+async function renderizar(escala, arredondado) {
+  await document.fonts.ready;
+  const card = document.getElementById("card");
+  return htmlToImage.toCanvas(card, {
+    pixelRatio: escala,
+    fontEmbedCSS: window.FONTE_CSS || undefined,   // fonte embutida (sem depender de internet)
+    width: CARD_W, height: CARD_H,
+    style: { boxShadow: "none", borderRadius: arredondado ? "26px" : "0", margin: "0" },
+  });
+}
+
+// Insere o chunk pHYs (DPI) no PNG para ele abrir no tamanho físico certo
+async function comDPI(blob, dpi) {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const ppm = Math.round(dpi / 0.0254);
+  const dados = new Uint8Array(13 + 4);
+  const dv = new DataView(dados.buffer);
+  dv.setUint32(0, 9);                                  // tamanho
+  dados.set([0x70, 0x48, 0x59, 0x73], 4);              // "pHYs"
+  dv.setUint32(8, ppm); dv.setUint32(12, ppm); dados[16] = 1;   // x, y, unidade = metro
+  let crc = -1;
+  for (let i = 4; i < 17; i++) {
+    crc ^= dados[i];
+    for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
+  }
+  const chunk = new Uint8Array(21);
+  chunk.set(dados); new DataView(chunk.buffer).setUint32(17, (crc ^ -1) >>> 0);
+  const fimIHDR = 8 + 25;
+  const out = new Uint8Array(buf.length + chunk.length);
+  out.set(buf.subarray(0, fimIHDR)); out.set(chunk, fimIHDR); out.set(buf.subarray(fimIHDR), fimIHDR + chunk.length);
+  return new Blob([out], { type: "image/png" });
+}
+
+function baixar(blob, nome) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+const slug = t => (t || "carteirinha").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+async function exportar(botao, tipo) {
+  const botoes = document.querySelectorAll(".gerador .botao");
+  botoes.forEach(b => b.disabled = true);
+  status("Gerando o PNG…");
+  try {
+    const s = escalaMaxima();
+    let blob, nome = `carteirinha-${slug(CARTEIRINHA.nome)}`;
+    if (tipo === "max") {
+      const canvas = await renderizar(s, true);
+      blob = await new Promise(r => canvas.toBlob(r, "image/png"));
+      nome += "-max.png";
+      status(`Pronto: ${canvas.width} × ${canvas.height} px.`);
+    } else {
+      // proporção ISO é 1,5858 e o layout 1,6015 → corta ~4 px de margem de cada lado
+      const mm = ISO.dpi / 25.4;
+      const W = Math.round(ISO.w * mm), H = Math.round(ISO.h * mm);
+      const fonte = await renderizar(Math.max(s, H / CARD_H), false);
+      const alvoW = fonte.height * (ISO.w / ISO.h);
+      const corte = (fonte.width - alvoW) / 2;
+      const c = document.createElement("canvas");
+      c.width = W; c.height = H;
+      const ctx = c.getContext("2d");
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      ctx.beginPath(); ctx.roundRect(0, 0, W, H, ISO.r * mm); ctx.clip();
+      ctx.drawImage(fonte, corte, 0, alvoW, fonte.height, 0, 0, W, H);
+      blob = await comDPI(await new Promise(r => c.toBlob(r, "image/png")), ISO.dpi);
+      nome += "-cartao-credito.png";
+      status(`Pronto: ${W} × ${H} px a ${ISO.dpi} dpi (${ISO.w} × ${ISO.h} mm).`);
+    }
+    baixar(blob, nome);
+  } catch (err) {
+    console.error(err);
+    status("Não deu para gerar o PNG: " + (err && err.message ? err.message : err) +
+      ". Se trocou a foto pelo caminho no código, use o botão “Trocar foto” ou rode tools/embutir_assets.py.", true);
+  } finally {
+    botoes.forEach(b => b.disabled = false);
+  }
+}
+
+// ---------- Início ----------
+// fonte em data URI: garante a Nunito Sans mesmo aberto via file:// (Chrome bloqueia fontes de arquivo local)
+if (window.FONTE_CSS) {
+  const st = document.createElement("style");
+  st.textContent = window.FONTE_CSS;
+  document.head.appendChild(st);
+}
+usarImagensEmbutidas();
+preencherCampos();
+mostrarFoto();
+desenharQR();
+ligarFormulario();
+ajustarEscala();
+window.addEventListener("resize", ajustarEscala);
+</script>
+
+</body>
+</html>
