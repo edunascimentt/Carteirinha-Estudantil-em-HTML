@@ -72,7 +72,9 @@
     </div>
 
     <div style="position:absolute;left:648px;top:155px;width:162px;bottom:0;background:#fff;display:flex;flex-direction:column;align-items:center;padding-top:20px;box-sizing:border-box">
-      <canvas id="qr" width="810" height="810" style="width:135px;height:135px;image-rendering:pixelated"></canvas>
+      <div id="qr" style="width:135px;height:135px;border-radius:4px;overflow:hidden;background:repeating-linear-gradient(135deg,#e2e6ef 0 6px,#d8dde8 6px 12px);display:flex;align-items:center;justify-content:center;box-sizing:border-box">
+        <span style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#4b5160;background:rgba(255,255,255,.8);padding:3px 7px;border-radius:3px">QR code</span>
+      </div>
       <div style="margin-top:14px;text-align:center;font-size:17px;color:#14171f;line-height:1.35">Cod. uso / CIE<br /><span data-campo="codigo"></span></div>
       <img src="assets/vetores/ano-2026.svg" alt="2026" style="margin-top:auto;margin-bottom:54px;width:122px;display:block" />
     </div>
@@ -95,8 +97,10 @@
       <button class="botao botao--primario" id="baixar-max" type="button">PNG qualidade máxima</button>
       <button class="botao botao--primario" id="baixar-cartao" type="button">PNG cartão de crédito</button>
       <button class="botao botao--secundario" id="trocar-foto" type="button">Trocar foto</button>
+      <button class="botao botao--secundario" id="trocar-qr" type="button">Subir QR code</button>
       <button class="botao botao--secundario" id="limpar" type="button">Limpar dados</button>
       <input class="foto-input" id="foto-input" type="file" accept="image/*" />
+      <input class="foto-input" id="qr-input" type="file" accept="image/*" />
     </div>
     <p class="gerador__nota">Tudo fica só no seu navegador: os dados e a foto não são enviados para lugar nenhum.</p>
     <p class="gerador__status" id="status"></p>
@@ -120,9 +124,10 @@ const CARTEIRINHA = {
   nascimento: "01/11/2003",
   curso: "Tecnologia da informação",
   instituicao: "Universidade do Estado de São Paulo",
-  codigo: "78G-AM4F6",   // muda o desenho do QR code
+  codigo: "78G-AM4F6",
   // o ano é a arte vetorial assets/vetores/ano-2026.svg (tools/vetorizar_ano.py)
-  foto: ""               // caminho da foto 3x4 (ex.: "assets/foto.jpg"); vazio = placeholder
+  foto: "",              // caminho da foto 3x4 (ex.: "assets/foto.jpg"); vazio = placeholder
+  qr: ""                 // caminho da imagem do QR code (ex.: "assets/qr.png"); vazio = placeholder
 };
 // Dados reais ficam em privado/dados.js (fora do Git); no GitHub Pages esse arquivo não existe.
 
@@ -141,9 +146,13 @@ try { Object.assign(CARTEIRINHA, JSON.parse(localStorage.getItem(CHAVE_SALVOS) |
 // Guarda no próprio navegador (nada é enviado para servidor)
 function salvarNoNavegador() {
   try { localStorage.setItem(CHAVE_SALVOS, JSON.stringify(CARTEIRINHA)); }
-  catch (e) {   // foto grande demais para o localStorage: guarda só os textos
-    const { foto, ...textos } = CARTEIRINHA;
-    try { localStorage.setItem(CHAVE_SALVOS, JSON.stringify(textos)); } catch (e2) {}
+  catch (e) {   // imagens grandes demais para o localStorage: tenta sem a foto, depois só os textos
+    const { foto, ...semFoto } = CARTEIRINHA;
+    try { localStorage.setItem(CHAVE_SALVOS, JSON.stringify(semFoto)); }
+    catch (e2) {
+      const { qr, ...textos } = semFoto;
+      try { localStorage.setItem(CHAVE_SALVOS, JSON.stringify(textos)); } catch (e3) {}
+    }
   }
 }
 const embutido = src => EMBUTIDOS[src] || src;
@@ -186,33 +195,23 @@ function usarImagensEmbutidas() {
   });
 }
 
-// Desenha o QR code (27x27) usando uma hash do código da carteirinha como semente
-function desenharQR() {
-  const c = document.getElementById("qr");
-  if (!c) return;
-  const N = 27, px = c.width / N, ctx = c.getContext("2d");
-  const seedStr = String(CARTEIRINHA.codigo ?? "78G-AM4F6");
-  let s = 2166136261;
-  for (const ch of seedStr) { s ^= ch.charCodeAt(0); s = Math.imul(s, 16777619) >>> 0; }
-  const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
-  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
-  ctx.fillStyle = "#000";
-  const on = (x, y) => ctx.fillRect(x * px, y * px, px, px);
-  const finder = (ox, oy) => {
-    for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) {
-      const edge = x === 0 || y === 0 || x === 6 || y === 6;
-      const core = x >= 2 && x <= 4 && y >= 2 && y <= 4;
-      if (edge || core) on(ox + x, oy + y);
-    }
-  };
-  const inFinder = (x, y) =>
-    (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    if (inFinder(x, y)) continue;
-    if (rnd() > 0.5) on(x, y);
+// QR code: se houver caminho/data URI configurado, troca o placeholder pela imagem
+const PLACEHOLDER_QR = document.getElementById("qr").innerHTML;
+const FUNDO_PLACEHOLDER_QR = document.getElementById("qr").style.background;
+function mostrarQR() {
+  const qrEl = document.getElementById("qr");
+  if (!CARTEIRINHA.qr) {
+    qrEl.innerHTML = PLACEHOLDER_QR;
+    qrEl.style.background = FUNDO_PLACEHOLDER_QR;
+    return;
   }
-  finder(0, 0); finder(N - 7, 0); finder(0, N - 7);
-  for (let i = 8; i < N - 8; i++) { if (i % 2 === 0) { on(i, 6); on(6, i); } }
+  qrEl.innerHTML = "";
+  qrEl.style.background = "#fff";
+  const img = document.createElement("img");
+  img.src = embutido(CARTEIRINHA.qr);
+  img.alt = "QR code";
+  img.style.cssText = "width:100%;height:100%;object-fit:contain;display:block";
+  qrEl.appendChild(img);
 }
 
 // ---------- Tela: encaixa o cartão de 860px em telas pequenas ----------
@@ -238,21 +237,23 @@ const MASCARAS = {
   },
 };
 
-// Foto do celular pode ter 12 Mpx: reduz para no máx. 1200 px de largura (JPEG 92%).
-// Ainda é mais que a resolução usada no PNG máximo e cabe no armazenamento do navegador.
-function reduzirFoto(arquivo) {
+// Reduz imagem grande para caber no armazenamento do navegador sem perder nitidez no PNG.
+// Foto usa JPEG 92%; QR code usa PNG (sem perda) para manter os quadradinhos nítidos.
+function reduzirImagem(arquivo, maxLado, tipo, qualidade) {
   return new Promise((ok, erro) => {
     const url = URL.createObjectURL(arquivo);
     const img = new Image();
     img.onload = () => {
-      const k = Math.min(1, 1200 / img.naturalWidth);
+      const maior = Math.max(img.naturalWidth, img.naturalHeight) || 1;
+      const k = Math.min(1, maxLado / maior);
       const c = document.createElement("canvas");
-      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.width = Math.max(1, Math.round(img.naturalWidth * k));
+      c.height = Math.max(1, Math.round(img.naturalHeight * k));
       const ctx = c.getContext("2d");
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      ok(c.toDataURL("image/jpeg", 0.92));
+      ok(tipo === "image/png" ? c.toDataURL(tipo) : c.toDataURL(tipo, qualidade));
     };
     img.onerror = () => { URL.revokeObjectURL(url); erro(); };
     img.src = url;
@@ -272,7 +273,6 @@ function ligarFormulario() {
       CARTEIRINHA[campo] = input.value;
       preencherCampos();
       salvarNoNavegador();
-      if (campo === "codigo") desenharQR();
     });
   });
 
@@ -282,9 +282,20 @@ function ligarFormulario() {
     const arquivo = fotoInput.files[0];
     if (!arquivo) return;
     status("Carregando a foto…");
-    reduzirFoto(arquivo).then(dataUrl => {
+    reduzirImagem(arquivo, 1200, "image/jpeg", 0.92).then(dataUrl => {
       CARTEIRINHA.foto = dataUrl; mostrarFoto(); salvarNoNavegador(); status("Foto trocada.");
     }).catch(() => status("Não consegui abrir essa imagem. Tente outra (JPG ou PNG).", true));
+  });
+
+  const qrInput = document.getElementById("qr-input");
+  document.getElementById("trocar-qr").addEventListener("click", () => qrInput.click());
+  qrInput.addEventListener("change", () => {
+    const arquivo = qrInput.files[0];
+    if (!arquivo) return;
+    status("Carregando o QR code…");
+    reduzirImagem(arquivo, 1200, "image/png").then(dataUrl => {
+      CARTEIRINHA.qr = dataUrl; mostrarQR(); salvarNoNavegador(); status("QR code atualizado.");
+    }).catch(() => status("Não consegui abrir essa imagem de QR code. Tente outra (PNG ou JPG).", true));
   });
 
   document.getElementById("limpar").addEventListener("click", () => {
@@ -292,7 +303,8 @@ function ligarFormulario() {
     Object.assign(CARTEIRINHA, EXEMPLO, window.DADOS_LOCAIS || {});
     document.querySelectorAll("[data-editar]").forEach(i => { i.value = CARTEIRINHA[i.dataset.editar] ?? ""; });
     fotoInput.value = "";
-    preencherCampos(); mostrarFoto(); desenharQR();
+    qrInput.value = "";
+    preencherCampos(); mostrarFoto(); mostrarQR();
     status("Dados apagados deste navegador.");
   });
 
@@ -331,14 +343,15 @@ function esperarImagem(img) {
   return new Promise(r => { img.onload = r; img.onerror = r; });
 }
 
-// O Safari (iPhone) costuma perder <img> grandes e <canvas> dentro do html-to-image.
+// O Safari (iPhone) costuma perder <img> grandes dentro do html-to-image.
 // Por isso a foto e o QR ficam fora da captura e são desenhados direto no canvas depois.
 async function renderizar(escala, arredondado) {
   await document.fonts.ready;
   const card = document.getElementById("card");
   const fotoImg = document.querySelector("#foto img");
-  const qr = document.getElementById("qr");
+  const qrImg = document.querySelector("#qr img");
   if (fotoImg) await esperarImagem(fotoImg);
+  if (qrImg) await esperarImagem(qrImg);
   await Promise.all([...card.querySelectorAll("img")].map(esperarImagem));
 
   const opcoes = {
@@ -347,7 +360,7 @@ async function renderizar(escala, arredondado) {
     style: { boxShadow: "none", borderRadius: arredondado ? "26px" : "0", margin: "0", transform: "none" },
   };
   // esconde (sem tirar do layout) a foto e o QR durante a captura
-  const escondidos = [qr, fotoImg].filter(Boolean);
+  const escondidos = [qrImg, fotoImg].filter(Boolean);
   escondidos.forEach(el => el.style.visibility = "hidden");
   let canvas;
   try {
@@ -372,12 +385,20 @@ async function renderizar(escala, arredondado) {
                   p.x * s, p.y * s, p.w * s, p.h * s);
     ctx.restore();
   }
-  // QR (pixels nítidos)
-  if (qr) {
-    const p = posNoCard(qr);
+  // QR (object-fit: contain, sem cortar as bordas do código)
+  if (qrImg && qrImg.naturalWidth) {
+    const p = posNoCard(document.getElementById("qr"));
+    const boxW = p.w * s, boxH = p.h * s;
+    const k = Math.min(boxW / qrImg.naturalWidth, boxH / qrImg.naturalHeight);
+    const dw = qrImg.naturalWidth * k, dh = qrImg.naturalHeight * k;
+    const dx = p.x * s + (boxW - dw) / 2, dy = p.y * s + (boxH - dh) / 2;
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(qr, p.x * s, p.y * s, p.w * s, p.h * s);
+    ctx.beginPath(); ctx.roundRect(p.x * s, p.y * s, boxW, boxH, 4 * s); ctx.clip();
+    ctx.fillStyle = "#fff"; ctx.fillRect(p.x * s, p.y * s, boxW, boxH);
+    const ampliando = qrImg.naturalWidth < dw || qrImg.naturalHeight < dh;
+    ctx.imageSmoothingEnabled = !ampliando;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(qrImg, dx, dy, dw, dh);
     ctx.restore();
   }
   return canvas;
@@ -470,7 +491,7 @@ if (window.FONTE_CSS) {
 usarImagensEmbutidas();
 preencherCampos();
 mostrarFoto();
-desenharQR();
+mostrarQR();
 ligarFormulario();
 ajustarEscala();
 window.addEventListener("resize", ajustarEscala);

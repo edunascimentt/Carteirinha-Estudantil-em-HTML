@@ -14,19 +14,20 @@ const CARTEIRINHA = {
   nascimento: "01/11/2003",
   curso: "Tecnologia da informação",
   instituicao: "Universidade do Estado de São Paulo",
-  codigo: "78G-AM4F6",   // muda o desenho do QR code
-  foto: ""               // caminho da foto 3x4 (ex.: "assets/foto.jpg"); vazio = placeholder
+  codigo: "78G-AM4F6",
+  foto: "",              // caminho da foto 3x4 (ex.: "assets/foto.jpg"); vazio = placeholder
+  qr: ""                 // caminho da imagem do QR code (ex.: "assets/qr.png"); vazio = placeholder
 };
 ```
 
 Altere os valores entre aspas, salve e recarregue a página (**F5**). Os campos são preenchidos automaticamente.
 
 - **foto**: deixe vazio (`""`) para mostrar o placeholder cinza; coloque um caminho de imagem (ex.: `"assets/foto.jpg"`) para usar sua foto 3x4.
-- **codigo**: serve como semente do QR code — mudar o código muda o desenho.
+- **qr**: deixe vazio (`""`) para mostrar o placeholder do QR code; coloque um caminho de imagem (ex.: `"assets/qr.png"`) ou use o botão **Subir QR code** no painel.
 
 ## Gerador (botões no próprio HTML)
 
-Abaixo da carteirinha tem um painel para editar os dados ao vivo, trocar a foto e baixar os PNGs:
+Abaixo da carteirinha tem um painel para editar os dados ao vivo, trocar a foto, subir o QR code e baixar os PNGs:
 
 - **PNG qualidade máxima**: na escala em que a foto aparece na resolução original (~4765 × 2975 px).
 - **PNG cartão de crédito**: 85,60 × 53,98 mm a 600 dpi (2022 × 1275 px), cantos 3,18 mm.
